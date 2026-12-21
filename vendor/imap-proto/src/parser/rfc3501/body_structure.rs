@@ -346,6 +346,27 @@ mod tests {
         assert_matches!(param, Ok((b" ", Some(params))) => {
             assert_eq!(params, [("name".into(), "Gr\u{fc}\u{df}e.x".into())]);
         });
+        // The same bytes in a quoted string, and in a disposition's parameters.
+        let param = body_param(b"(\"name\" \"Gr\xfc\xdfe.x\") ");
+        assert_matches!(param, Ok((b" ", Some(params))) => {
+            assert_eq!(params, [("name".into(), "Gr\u{fc}\u{df}e.x".into())]);
+        });
+        let disposition =
+            body_disposition(b"(\"attachment\" (\"filename\" {7}\r\nGr\xfc\xdfe.x)) ");
+        assert_matches!(disposition, Ok((b" ", Some(ContentDisposition { ty, params: Some(params) }))) => {
+            assert_eq!(ty, "attachment");
+            assert_eq!(params, [("filename".into(), "Gr\u{fc}\u{df}e.x".into())]);
+        });
+    }
+
+    // Nimbra: valid UTF-8 is borrowed as before, not copied.
+    #[test]
+    fn utf_8_text_is_borrowed() {
+        assert_matches!(
+            string_text("\"Gr\u{fc}\u{df}e.x\" ".as_bytes()),
+            Ok((b" ", Cow::Borrowed("Gr\u{fc}\u{df}e.x")))
+        );
+        assert_matches!(nstring_text(b"NIL "), Ok((b" ", None)));
     }
 
     // Nimbra: iCloud's reply for a part with no Content-Transfer-Encoding header.
